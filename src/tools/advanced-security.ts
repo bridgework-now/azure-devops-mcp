@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { TOOL_ANNOTATIONS } from "../shared/tool-annotations.js";
 import type { IncomingMessage } from "http";
 import { PassThrough, Transform } from "stream";
 import { pipeline } from "stream/promises";
@@ -127,54 +128,57 @@ function triageToolError(operation: string, error: unknown) {
 }
 
 function configureAdvSecTools(server: McpServer, _: () => Promise<string>, connectionProvider: () => Promise<WebApi>) {
-  const getAlertsTool = server.tool(
+  const getAlertsTool = server.registerTool(
     ADVSEC_TOOLS.get_alerts,
-    "Retrieve Advanced Security alerts for a repository. Results are scoped to the specified project and repository. Branch filters (onlyDefaultBranch, ref) apply only to code, dependency, and license alerts; they are not applicable to secret alerts and are ignored by the service, so they neither include nor exclude secrets. To narrow secret alerts by confidence, pass a single 'confidenceLevels' value ('High' or 'Other'); selecting every level is treated as no confidence filter.",
     {
-      project: z.string().describe("The name or ID of the Azure DevOps project."),
-      repository: z.string().describe("The name or ID of the repository to get alerts for."),
-      alertType: z
-        .enum(getEnumKeys(AlertType) as [string, ...string[]])
-        .optional()
-        .describe("Filter alerts by type. If not specified, returns all alert types."),
-      states: z
-        .array(z.enum(getEnumKeys(State) as [string, ...string[]]))
-        .optional()
-        .describe("Filter alerts by state. If not specified, returns alerts in any state."),
-      severities: z
-        .array(z.enum(getEnumKeys(Severity) as [string, ...string[]]))
-        .optional()
-        .describe("Filter alerts by severity level. If not specified, returns alerts at any severity."),
-      ruleId: z.string().optional().describe("Filter alerts by rule ID."),
-      ruleName: z.string().optional().describe("Filter alerts by rule name."),
-      toolName: z.string().optional().describe("Filter alerts by tool name."),
-      ref: z
-        .string()
-        .optional()
-        .describe(
-          "Filter non-secret alerts by git reference (branch), e.g. 'refs/heads/main'. When omitted and onlyDefaultBranch is true, only alerts on the default branch are returned. Not applicable to secret alerts and ignored by this tool when alertType is 'Secret'. When alertType is unspecified, this filter is still sent and may exclude secret alerts from the results; query alertType 'Secret' separately to retrieve all secrets."
-        ),
-      onlyDefaultBranch: z
-        .boolean()
-        .optional()
-        .describe(
-          "For non-secret alerts: if true (the service default when omitted) only return alerts found on the default branch; if false, return alerts from all branches. Ignored when 'ref' is provided. Not applicable to secret alerts and ignored by this tool when alertType is 'Secret'. When alertType is unspecified, this filter is still sent and may exclude secret alerts from the results; query alertType 'Secret' separately to retrieve all secrets."
-        ),
-      confidenceLevels: z
-        .array(z.enum(getEnumKeys(Confidence) as [string, ...string[]]))
-        .optional()
-        .describe(
-          "Only applicable to secret alerts. Accepted values are 'High' and 'Other'. Pass a single value (e.g. ['High']) to narrow secrets to that confidence level. Leave unset to return secrets without a confidence filter. Do not select both levels to widen results: the Alerts service does not accept a multi-value confidence filter and would return no alerts, so this tool treats an all-levels selection as no filter and omits it."
-        ),
-      validity: z
-        .array(z.enum(getEnumKeys(AlertValidityStatus) as [string, ...string[]]))
-        .optional()
-        .describe(
-          "Only applicable to secret alerts. If omitted, alerts of all validity statuses are returned (no validity filter is applied). Filtering by validity may return fewer alerts than 'top'; use the continuation token to fetch any remaining alerts."
-        ),
-      top: z.coerce.number().optional().default(100).describe("Maximum number of alerts to return. Defaults to 100."),
-      orderBy: z.enum(["id", "firstSeen", "lastSeen", "fixedOn", "severity"]).optional().default("severity").describe("Order results by specified field. Defaults to 'severity'."),
-      continuationToken: z.string().optional().describe("Continuation token for pagination."),
+      description: "Retrieve Advanced Security alerts for a repository. Results are scoped to the specified project and repository. Branch filters (onlyDefaultBranch, ref) apply only to code, dependency, and license alerts; they are not applicable to secret alerts and are ignored by the service, so they neither include nor exclude secrets. To narrow secret alerts by confidence, pass a single 'confidenceLevels' value ('High' or 'Other'); selecting every level is treated as no confidence filter.",
+      inputSchema: {
+        project: z.string().describe("The name or ID of the Azure DevOps project."),
+        repository: z.string().describe("The name or ID of the repository to get alerts for."),
+        alertType: z
+          .enum(getEnumKeys(AlertType) as [string, ...string[]])
+          .optional()
+          .describe("Filter alerts by type. If not specified, returns all alert types."),
+        states: z
+          .array(z.enum(getEnumKeys(State) as [string, ...string[]]))
+          .optional()
+          .describe("Filter alerts by state. If not specified, returns alerts in any state."),
+        severities: z
+          .array(z.enum(getEnumKeys(Severity) as [string, ...string[]]))
+          .optional()
+          .describe("Filter alerts by severity level. If not specified, returns alerts at any severity."),
+        ruleId: z.string().optional().describe("Filter alerts by rule ID."),
+        ruleName: z.string().optional().describe("Filter alerts by rule name."),
+        toolName: z.string().optional().describe("Filter alerts by tool name."),
+        ref: z
+          .string()
+          .optional()
+          .describe(
+            "Filter non-secret alerts by git reference (branch), e.g. 'refs/heads/main'. When omitted and onlyDefaultBranch is true, only alerts on the default branch are returned. Not applicable to secret alerts and ignored by this tool when alertType is 'Secret'. When alertType is unspecified, this filter is still sent and may exclude secret alerts from the results; query alertType 'Secret' separately to retrieve all secrets."
+          ),
+        onlyDefaultBranch: z
+          .boolean()
+          .optional()
+          .describe(
+            "For non-secret alerts: if true (the service default when omitted) only return alerts found on the default branch; if false, return alerts from all branches. Ignored when 'ref' is provided. Not applicable to secret alerts and ignored by this tool when alertType is 'Secret'. When alertType is unspecified, this filter is still sent and may exclude secret alerts from the results; query alertType 'Secret' separately to retrieve all secrets."
+          ),
+        confidenceLevels: z
+          .array(z.enum(getEnumKeys(Confidence) as [string, ...string[]]))
+          .optional()
+          .describe(
+            "Only applicable to secret alerts. Accepted values are 'High' and 'Other'. Pass a single value (e.g. ['High']) to narrow secrets to that confidence level. Leave unset to return secrets without a confidence filter. Do not select both levels to widen results: the Alerts service does not accept a multi-value confidence filter and would return no alerts, so this tool treats an all-levels selection as no filter and omits it."
+          ),
+        validity: z
+          .array(z.enum(getEnumKeys(AlertValidityStatus) as [string, ...string[]]))
+          .optional()
+          .describe(
+            "Only applicable to secret alerts. If omitted, alerts of all validity statuses are returned (no validity filter is applied). Filtering by validity may return fewer alerts than 'top'; use the continuation token to fetch any remaining alerts."
+          ),
+        top: z.coerce.number().optional().default(100).describe("Maximum number of alerts to return. Defaults to 100."),
+        orderBy: z.enum(["id", "firstSeen", "lastSeen", "fixedOn", "severity"]).optional().default("severity").describe("Order results by specified field. Defaults to 'severity'."),
+        continuationToken: z.string().optional().describe("Continuation token for pagination."),
+      },
+      annotations: TOOL_ANNOTATIONS[ADVSEC_TOOLS.get_alerts],
     },
     async ({ project, repository, alertType, states, severities, ruleId, ruleName, toolName, ref, onlyDefaultBranch, confidenceLevels, validity, top, orderBy, continuationToken }) => {
       try {
@@ -242,14 +246,17 @@ function configureAdvSecTools(server: McpServer, _: () => Promise<string>, conne
   );
   getAlertsTool.update({ title: "List Advanced Security alerts" });
 
-  const getAlertDetailsTool = server.tool(
+  const getAlertDetailsTool = server.registerTool(
     ADVSEC_TOOLS.get_alert_details,
-    "Get detailed information about a specific Advanced Security alert.",
     {
-      project: z.string().describe("The name or ID of the Azure DevOps project."),
-      repository: z.string().describe("The name or ID of the repository containing the alert."),
-      alertId: z.coerce.number().min(1).describe("The ID of the alert to retrieve details for."),
-      ref: z.string().optional().describe("Git reference (branch) to filter the alert."),
+      description: "Get detailed information about a specific Advanced Security alert.",
+      inputSchema: {
+        project: z.string().describe("The name or ID of the Azure DevOps project."),
+        repository: z.string().describe("The name or ID of the repository containing the alert."),
+        alertId: z.coerce.number().min(1).describe("The ID of the alert to retrieve details for."),
+        ref: z.string().optional().describe("Git reference (branch) to filter the alert."),
+      },
+      annotations: TOOL_ANNOTATIONS[ADVSEC_TOOLS.get_alert_details],
     },
     async ({ project, repository, alertId, ref }) => {
       try {
@@ -284,10 +291,13 @@ function configureAdvSecTools(server: McpServer, _: () => Promise<string>, conne
   );
   getAlertDetailsTool.update({ title: "Get Advanced Security alert details" });
 
-  const downloadSarifTool = server.tool(
+  const downloadSarifTool = server.registerTool(
     ADVSEC_TOOLS.download_sarif,
-    "Download the original SARIF JSON for an AI Code submission. Calls an undocumented preview API with the existing caller's authentication; repository permissions and AI Code enablement still apply. Returns decompressed JSON, not a local file. Compressed and decompressed content are each limited to 8 MiB.",
-    { submissionId: positiveId.describe("The SARIF submission ID, not an alert ID.") },
+    {
+      description: "Download the original SARIF JSON for an AI Code submission. Calls an undocumented preview API with the existing caller's authentication; repository permissions and AI Code enablement still apply. Returns decompressed JSON, not a local file. Compressed and decompressed content are each limited to 8 MiB.",
+      inputSchema: { submissionId: positiveId.describe("The SARIF submission ID, not an alert ID.") },
+      annotations: TOOL_ANNOTATIONS[ADVSEC_TOOLS.download_sarif],
+    },
     async ({ submissionId }) => {
       try {
         const connection = await connectionProvider();
@@ -307,18 +317,21 @@ function configureAdvSecTools(server: McpServer, _: () => Promise<string>, conne
   );
   downloadSarifTool.update({ title: "Download AI Code SARIF" });
 
-  const listDraftAlertsTool = server.tool(
+  const listDraftAlertsTool = server.registerTool(
     ADVSEC_TOOLS.list_draft_alerts,
-    "List one page of draft AI Code alerts in a project and repository using an undocumented preview API. Existing repository permissions and feature flags apply; scoped tokens may be rejected by the service. Returns alerts and continuationToken; pass the token to retrieve the next page. Without ref or sarifSubmissionId, the service returns default-branch alerts.",
     {
-      project: requiredString.describe("The Azure DevOps project name or ID."),
-      repository: requiredString.describe("The repository name or ID."),
-      top: positiveId.max(5000).default(100).describe("Maximum page size, from 1 to 5,000; defaults to 100."),
-      orderBy: z.enum(["id", "firstSeen", "lastSeen", "fixedOn", "severity"]).default("id"),
-      continuationToken: z.string().min(1).optional().describe("Token returned by the preceding page; forwarded without modification."),
-      sarifSubmissionId: positiveId.optional().describe("Filter by SARIF submission; requires the service's submission-filter flag."),
-      ref: requiredString.optional().describe("Branch name or ref, such as refs/heads/main."),
-      alertIds: z.array(positiveId).min(1).max(100).optional().describe("Filter by up to 100 alert IDs. Requires ref."),
+      description: "List one page of draft AI Code alerts in a project and repository using an undocumented preview API. Existing repository permissions and feature flags apply; scoped tokens may be rejected by the service. Returns alerts and continuationToken; pass the token to retrieve the next page. Without ref or sarifSubmissionId, the service returns default-branch alerts.",
+      inputSchema: {
+        project: requiredString.describe("The Azure DevOps project name or ID."),
+        repository: requiredString.describe("The repository name or ID."),
+        top: positiveId.max(5000).default(100).describe("Maximum page size, from 1 to 5,000; defaults to 100."),
+        orderBy: z.enum(["id", "firstSeen", "lastSeen", "fixedOn", "severity"]).default("id"),
+        continuationToken: z.string().min(1).optional().describe("Token returned by the preceding page; forwarded without modification."),
+        sarifSubmissionId: positiveId.optional().describe("Filter by SARIF submission; requires the service's submission-filter flag."),
+        ref: requiredString.optional().describe("Branch name or ref, such as refs/heads/main."),
+        alertIds: z.array(positiveId).min(1).max(100).optional().describe("Filter by up to 100 alert IDs. Requires ref."),
+      },
+      annotations: TOOL_ANNOTATIONS[ADVSEC_TOOLS.list_draft_alerts],
     },
     async ({ project, repository, top, orderBy, continuationToken, sarifSubmissionId, ref, alertIds }) => {
       try {
@@ -359,15 +372,18 @@ function configureAdvSecTools(server: McpServer, _: () => Promise<string>, conne
   );
   listDraftAlertsTool.update({ title: "List draft AI Code alerts" });
 
-  const submitTriageSignalsTool = server.tool(
+  const submitTriageSignalsTool = server.registerTool(
     ADVSEC_TOOLS.submit_triage_signals,
-    "Submit a batch of 1 to 100 provider triage assessments for durable admission through an undocumented preview API. Requires the service's permitted publisher identity or enabled Manage Alerts permission path, plus existing repository permissions and feature flags. Returns the HTTP 202 admission receipt, not completed processing. Do not retry automatically: a repeated call can create a second submission.",
     {
-      project: requiredString.describe("The Azure DevOps project name or ID."),
-      repository: requiredString.describe("The repository name or ID."),
-      submission: triageSubmissionSchema.describe(
-        "Provider-neutral triage batch. Each alert and Git ref target must be unique. Maximum body size is 8 MiB; assessments are limited to 64 KiB each and provider extensions to 32 KiB."
-      ),
+      description: "Submit a batch of 1 to 100 provider triage assessments for durable admission through an undocumented preview API. Requires the service's permitted publisher identity or enabled Manage Alerts permission path, plus existing repository permissions and feature flags. Returns the HTTP 202 admission receipt, not completed processing. Do not retry automatically: a repeated call can create a second submission.",
+      inputSchema: {
+        project: requiredString.describe("The Azure DevOps project name or ID."),
+        repository: requiredString.describe("The repository name or ID."),
+        submission: triageSubmissionSchema.describe(
+          "Provider-neutral triage batch. Each alert and Git ref target must be unique. Maximum body size is 8 MiB; assessments are limited to 64 KiB each and provider extensions to 32 KiB."
+        ),
+      },
+      annotations: TOOL_ANNOTATIONS[ADVSEC_TOOLS.submit_triage_signals],
     },
     async ({ project, repository, submission }) => {
       try {

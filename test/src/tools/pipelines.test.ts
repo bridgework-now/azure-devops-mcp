@@ -3,6 +3,7 @@
 
 import { describe, expect, it, beforeEach } from "@jest/globals";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { TOOL_ANNOTATIONS } from "../../../src/shared/tool-annotations";
 import { WebApi } from "azure-devops-node-api";
 import { BuildQueryOrder, DefinitionQueryOrder, StageUpdateType } from "azure-devops-node-api/interfaces/BuildInterfaces.js";
 import { configurePipelineTools, runPipeline as runPipelineAction, createPipeline as createPipelineAction, updateBuildStage as updateBuildStageAction } from "../../../src/tools/pipelines";
@@ -28,7 +29,12 @@ describe("configurePipelineTools", () => {
   let mockConnection: { getBuildApi: jest.Mock; getPipelinesApi: jest.Mock; getGitApi: jest.Mock; serverUrl: string };
 
   beforeEach(() => {
-    server = { tool: jest.fn().mockReturnValue({ update: jest.fn() }) } as unknown as McpServer;
+    // Keep a positional recorder for the existing schema and handler assertions.
+    const registrations = jest.fn().mockReturnValue({ update: jest.fn() });
+    server = {
+      tool: registrations,
+      registerTool: jest.fn((name, config, handler) => registrations(name, config.description, config.inputSchema, handler)),
+    } as unknown as McpServer;
     tokenProvider = jest.fn();
     userAgentProvider = () => "Jest";
     mockConnection = {
@@ -45,6 +51,12 @@ describe("configurePipelineTools", () => {
     it("registers build tools on the server", () => {
       configurePipelineTools(server, tokenProvider, connectionProvider, userAgentProvider);
       expect(server.tool as jest.Mock).toHaveBeenCalled();
+      expect(server.registerTool as jest.Mock).toHaveBeenCalledTimes(6);
+      for (const [name, config, handler] of (server.registerTool as jest.Mock).mock.calls) {
+        expect(config.annotations).toEqual(TOOL_ANNOTATIONS[name]);
+        expect(config.inputSchema).toBeDefined();
+        expect(handler).toEqual(expect.any(Function));
+      }
     });
 
     it("registers queryOrder parameters as SDK enum keys", () => {

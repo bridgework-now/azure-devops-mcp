@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from "@jest/globals";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { TOOL_ANNOTATIONS } from "../../../src/shared/tool-annotations";
 import { WebApi } from "azure-devops-node-api";
 import { Alert, AlertType, AlertValidityStatus, Confidence, Severity, State } from "azure-devops-node-api/interfaces/AlertInterfaces";
 import { PagedList } from "azure-devops-node-api/interfaces/common/VSSInterfaces";
@@ -25,7 +26,12 @@ describe("configureAdvSecTools", () => {
   let mockAlertApi: AlertApiMock;
 
   beforeEach(() => {
-    server = { tool: jest.fn().mockReturnValue({ update: jest.fn() }) } as unknown as McpServer;
+    // Keep a positional recorder for the existing schema and handler assertions.
+    const registrations = jest.fn().mockReturnValue({ update: jest.fn() });
+    server = {
+      tool: registrations,
+      registerTool: jest.fn((name, config, handler) => registrations(name, config.description, config.inputSchema, handler)),
+    } as unknown as McpServer;
     tokenProvider = jest.fn();
 
     mockAlertApi = {
@@ -44,6 +50,12 @@ describe("configureAdvSecTools", () => {
     it("registers Advanced Security tools on the server", () => {
       configureAdvSecTools(server, tokenProvider, connectionProvider);
       expect(server.tool as jest.Mock).toHaveBeenCalled();
+      expect(server.registerTool as jest.Mock).toHaveBeenCalledTimes(5);
+      for (const [name, config, handler] of (server.registerTool as jest.Mock).mock.calls) {
+        expect(config.annotations).toEqual(TOOL_ANNOTATIONS[name]);
+        expect(config.inputSchema).toBeDefined();
+        expect(handler).toEqual(expect.any(Function));
+      }
     });
   });
 
